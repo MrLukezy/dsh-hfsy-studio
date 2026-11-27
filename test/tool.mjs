@@ -93,7 +93,7 @@ assert.equal(typeof toolsCallback, 'function', '插件应在 tools 服务可用�
 await new Promise((resolve) => setTimeout(resolve, 200))
 
 const names = tools.map((item) => item.name)
-assert.deepEqual(names.slice(0, 2), ['generate_image', 'generate_video'])
+assert.deepEqual(names.slice(0, 3), ['generate_image', 'generate_video', 'hfsy_canvas'])
 console.log('✓ 注册工具', names.join(', '))
 
 const imageTool = tools.find((item) => item.name === 'generate_image')
@@ -105,6 +105,27 @@ for (const tool of [imageTool, videoTool]) {
   assert.equal(typeof tool.execute, 'function')
 }
 console.log('✓ 工具定义结构（描述 / JSON Schema / render / execute）')
+
+/* 参考素材：工具要能收图 / 视频，且不支持参考视频的模型在提交前就拒掉（不花钱） */
+assert.ok(videoTool.parameters.properties.videos, '视频工具要能收参考视频')
+assert.ok(videoTool.parameters.properties.references, '视频工具要能收参考图')
+await assert.rejects(
+  () => videoTool.execute(
+    { prompt: '接着上一镜拍', model: 'minimax-h3', videos: ['2026-01-01/clip.mp4'] },
+    { signal: new AbortController().signal },
+  ),
+  /不支持参考视频/u,
+  '海螺不吃参考视频：工具要直接拒，别提交',
+)
+await assert.rejects(
+  () => videoTool.execute(
+    { prompt: '接着上一镜拍', model: 'sd-2-fast-480', videos: ['2026-01-01/clip.mp4'] },
+    { signal: new AbortController().signal },
+  ),
+  /参考图/u,
+  'sd-2 系传视频必须配图',
+)
+console.log('✓ 参考视频参数按模型校验')
 
 const route = webHandlers[0]
 const server = createServer((req, res) => {
@@ -148,8 +169,8 @@ assert.equal(off.payload.tools.names.length, 0)
 assert.equal(tools.length, 0, '关闭后不应该还有注册中的工具')
 const back = await call('/settings', { method: 'POST', body: { autoTool: true } })
 assert.equal(back.status, 200)
-assert.equal(back.payload.tools.names.length, 2)
-assert.equal(tools.length, 2)
+assert.equal(back.payload.tools.names.length, 3)
+assert.equal(tools.length, 3)
 console.log('✓ 开关能真正注册 / 注销工具')
 
 /* 队列顺序：第一个模型失败时换下一个（这里只验队列落进设置） */

@@ -1,4 +1,4 @@
-# dsh-hfsy-studio bundle patch：把「生图工作台」插进 dsh Web bundle。
+# dsh-hfsy-studio bundle patch：把「hfsy生图工作台」插进 dsh Web bundle。
 # 这里的 config 就是工作台的默认参数，改完保存并重载插件即可生效。
 - insert:
     - id: hfsy-studio
@@ -25,7 +25,17 @@
           - wan-3.0-480
           - wan-3.0-720
           - minimax-h3
-        maxConcurrent: 2
+        # 全局并发槽位：一次提交多个模型时，最多同时跑这么多个任务（剩下的排队，不会 429）
+        maxConcurrent: 4
+        # 并发策略：节点上开「多模型并行」后，宿主按这里决定真同时跑几个
+        #   default：单个模型同时能跑几个（不填 = 跟 maxConcurrent 一样）
+        #   models：单独按住某个模型，比如中转对海螺只允许串行就写 minimax-h3: 1
+        #   maxQueue：排队上限，超了才拒绝新请求
+        # 中转回 429 / 「并发已满」的模型，会自动降级成串行并把任务放回队列重试一次。
+        concurrency:
+          default: 2
+          models: {}
+          maxQueue: 24
         # 价目表缓存时间（毫秒），页面「刷新」会强制重拉
         pricingTtlMs: 600000
         # 中转 /api/pricing 里的金额单位符号
@@ -36,3 +46,11 @@
         upscaleModels:
           - gpt-image-2pro-4k
           - gpt-image-2pro
+        # 画布「优化提示词」节点用的对话模型。
+        # 注意：hfsy 中转只开了图像/视频通道，对话模型要另配一个 OpenAI 兼容网关，
+        # 这里默认用 dsh 自己在用的 elex 网关。apiKeyEnv 同样是「凭据库名 → 环境变量」回落。
+        optimizer:
+          baseUrl: https://key.elex-tech.com/v1
+          apiKeyEnv: ELEX_API_KEY
+          model: deepseek-v4.1-flash-1017
+          timeoutMs: 45000

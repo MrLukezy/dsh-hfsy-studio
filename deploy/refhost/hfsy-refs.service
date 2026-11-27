@@ -1,0 +1,22 @@
+[Unit]
+Description=hfsy-studio reference media host (public URL uploader)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/hfsy-refs
+Environment=HFSY_REFS_DIR=/srv/hfsy-refs
+Environment=HFSY_REFS_PORT=8791
+Environment=HFSY_REFS_TTL=259200
+# 令牌放在单独的 env 文件里，chmod 600，别写进 unit
+EnvironmentFile=/opt/hfsy-refs/token.env
+ExecStart=/usr/bin/python3 /opt/hfsy-refs/server.py
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
